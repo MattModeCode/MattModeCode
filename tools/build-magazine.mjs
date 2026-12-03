@@ -265,10 +265,9 @@ const stats = [
 ];
 const heading = cfg.heading.replace('{count}', NUMBER_WORDS[pins.length] ?? String(pins.length));
 
-let y = 745;
+let y = 715;
 let body = profileCard(u, avatar, stats);
 body += t(X0, 677, heading, { size: 38, weight: 800, fill: P.text, ls: '-2' });
-body += t(X0, 709, cfg.subheading, { size: 18, fill: P.muted });
 const ROW = 291.5;
 pins.forEach((repo, i) => {
   body += projectRow(repo, i, y, u.login.toLowerCase());
@@ -282,12 +281,7 @@ const graph = contributions(cal, rule + 52);
 body += graph.svg;
 const langY = rule + 52 + graph.height + 46;
 body += languages(languageMix(repos), langY);
-const elseY = langY + 146;
-body += t(X0, elseY, 'Elsewhere:', { size: 16, weight: 700, fill: P.text });
-body += t(X0 + 88, elseY, 'GitHub', { size: 16, fill: P.link });
-body += t(X0, elseY + 50, cfg.footer, { size: 12, fill: P.text });
-
-const H = Math.ceil(elseY + 76);
+const H = Math.ceil(langY + 140);
 const W = X0 + CW + X0;
 const desc = `${u.name || u.login}'s GitHub profile: ${stats.map(([n, l]) => `${n} ${l}`).join(', ')}.`;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="ti de">
