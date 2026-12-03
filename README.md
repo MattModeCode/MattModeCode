@@ -1,0 +1,1 @@
+<a href="https://github.com/MattModeCode"><img src="https://raw.githubusercontent.com/MattModeCode/MattModeCode/main/assets/magazine.svg" alt="Matthew Chin. Engineering student obsessed with what AI makes possible. Pinned work: moleql, octet, up-the-octave. Contribution graph and most-used languages follow." width="100%"></a>
