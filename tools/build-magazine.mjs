@@ -90,18 +90,15 @@ function compact(n) {
 function wrap(text, maxChars, maxLines) {
   const lines = [];
   let line = '';
-  const words = String(text || '').split(/\s+/).filter(Boolean);
-  for (let i = 0; i < words.length; i++) {
-    const next = line ? `${line} ${words[i]}` : words[i];
-    if (next.length <= maxChars || !line) { line = next; continue; }
-    lines.push(line);
-    line = words[i];
-    if (lines.length === maxLines) { line = ''; words.length = i; break; }
+  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+    if (!line) line = word;
+    else if (`${line} ${word}`.length <= maxChars) line += ` ${word}`;
+    else { lines.push(line); line = word; }
   }
   if (line) lines.push(line);
-  const cut = lines.length > maxLines || words.join(' ').length > lines.join(' ').length + 1;
+  if (lines.length <= maxLines) return lines;
   const out = lines.slice(0, maxLines);
-  if (cut && out.length) out[out.length - 1] = out[out.length - 1].replace(/[\s.,•·-]+$/, '') + '…';
+  out[maxLines - 1] = out[maxLines - 1].replace(/[\s.,•·-]+$/, '') + '…';
   return out;
 }
 
@@ -144,14 +141,19 @@ function profileCard(u, avatar, stats) {
   const [first, ...rest] = (u.name || u.login).split(/\s+/);
   const nameLines = rest.length ? [first, rest.join(' ')] : [first];
   const nameSize = Math.max(...nameLines.map((l) => l.length)) > 9 ? 66 : 81;
-  const bio = wrap(u.bio || '', 44, 3);
+  // Shrink the bio until all of it fits in three lines (no ellipsis).
+  let bioSize = 18, bio = wrap(u.bio || '', 44, 3);
+  while (bio.at(-1)?.endsWith('…') && bioSize > 12) {
+    bioSize -= 0.5;
+    bio = wrap(u.bio || '', Math.floor((44 * 18) / bioSize), 3);
+  }
   const cx = X0 + 681, cy = 187 + 127;
   let s = `<rect x="${X0}" y="127" width="${CW}" height="458" rx="16" fill="${P.card}" stroke="${P.cardLine}"/>`;
   s += t(107, 172, `${cfg.kicker}`, { size: 11, fill: P.muted, mono: true, ls: '1.6' });
   s += t(873, 172, `github.com/${u.login.toLowerCase()}`, { size: 11, fill: P.muted, mono: true, anchor: 'end' });
   s += `<line x1="${X0 + 38}" y1="187" x2="${X0 + CW - 38}" y2="187" stroke="${P.rule}"/>`;
   nameLines.forEach((l, i) => { s += t(103, 297 + i * 79, l, { size: nameSize, weight: 800, fill: P.text, ls: '-3' }); });
-  bio.forEach((l, i) => { s += t(107, 413 + i * 25, l, { size: 18, fill: P.text }); });
+  bio.forEach((l, i) => { s += t(107, 413 + i * (bioSize + 7), l, { size: bioSize, fill: P.text }); });
   s += `<circle cx="${cx}" cy="${cy}" r="113" fill="#0d0f14"/>`;
   s += `<clipPath id="av"><circle cx="${cx}" cy="${cy}" r="113"/></clipPath>`;
   s += `<image href="${avatar}" x="${cx - 113}" y="${cy - 113}" width="226" height="226" clip-path="url(#av)" preserveAspectRatio="xMidYMid slice"/>`;
