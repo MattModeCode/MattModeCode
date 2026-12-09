@@ -12,6 +12,7 @@ on:
     paths:
       - magazine.json
       - tools/build-magazine.mjs
+      - assets/covers/**
       - .github/workflows/refresh.yml
 
 permissions:

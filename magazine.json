@@ -1,5 +1,8 @@
 {
   "login": "MattModeCode",
   "kicker": "PROFILE · ISSUE 2024–2026",
-  "heading": "{count} things I built."
+  "heading": "{count} things I built.",
+  "covers": {
+    "OnTheSamePage": "assets/covers/OnTheSamePage.png"
+  }
 }

@@ -9,10 +9,10 @@
 // only, which is what the page reports ("public repos").
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-const ROOT = join(import.meta.dirname, '..');
+const ROOT = resolve(import.meta.dirname, '..');
 const cfg = JSON.parse(readFileSync(join(ROOT, 'magazine.json'), 'utf8'));
 const login = process.env.PROFILE_LOGIN || cfg.login || process.env.GITHUB_REPOSITORY_OWNER;
 if (!login) throw new Error('set "login" in magazine.json');
@@ -57,6 +57,43 @@ async function avatarDataUri(url) {
 }
 
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+
+function escapesRoot(root, target) {
+  const rel = relative(root, target);
+  return !rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+}
+
+/** Local cover override from magazine.json, as a data URI (null to fall back to readmeShot). */
+function localCover(repo) {
+  const covers = cfg.covers;
+  if (!covers || typeof covers !== 'object' || Array.isArray(covers) || !Object.hasOwn(covers, repo)) return null;
+  const rel = covers[repo];
+  if (!rel || typeof rel !== 'string') {
+    console.warn(`missing cover path for ${repo}`);
+    return null;
+  }
+  const abs = resolve(ROOT, rel);
+  if (isAbsolute(rel) || escapesRoot(ROOT, abs)) {
+    console.warn(`cover path for ${repo} escapes repo root: ${rel}`);
+    return null;
+  }
+  const mime = MIME[extname(abs).slice(1).toLowerCase()];
+  if (!mime) {
+    console.warn(`unsupported cover extension for ${repo}: ${rel}`);
+    return null;
+  }
+  try {
+    const realAbs = realpathSync(abs);
+    if (escapesRoot(realpathSync(ROOT), realAbs)) {
+      console.warn(`cover path for ${repo} escapes repo root: ${rel}`);
+      return null;
+    }
+    return `data:${mime};base64,${readFileSync(realAbs).toString('base64')}`;
+  } catch (err) {
+    console.warn(`cannot read cover for ${repo}: ${err.message}`);
+    return null;
+  }
+}
 
 /** First still screenshot referenced by the repo README, as a data URI (null if none). */
 async function readmeShot(owner, repo) {
@@ -253,7 +290,7 @@ if (!u) throw new Error(`no GitHub user "${login}"`);
 const repos = u.repositories.nodes;
 let pins = u.pinnedItems.nodes;
 if (!pins.length) pins = [...repos].sort((a, b) => b.stargazerCount - a.stargazerCount).slice(0, 3);
-pins = await Promise.all(pins.map(async (r) => ({ ...r, shot: await readmeShot(u.login, r.name) })));
+pins = await Promise.all(pins.map(async (r) => ({ ...r, shot: localCover(r.name) ?? await readmeShot(u.login, r.name) })));
 const cal = u.contributionsCollection.contributionCalendar;
 const avatar = await avatarDataUri(u.avatarUrl);
 const stars = repos.reduce((n, r) => n + r.stargazerCount, 0);
