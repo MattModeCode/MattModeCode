@@ -29,7 +29,7 @@ const QUERY = `query($login:String!){user(login:$login){
   followers{totalCount}
   repositories(privacy:PUBLIC,ownerAffiliations:OWNER,isFork:false,first:100){
     totalCount
-    nodes{name stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
+    nodes{name description primaryLanguage{name color} stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
   pinnedItems(first:6,types:REPOSITORY){nodes{...on Repository{
     name description stargazerCount url
     primaryLanguage{name color}
@@ -116,7 +116,7 @@ async function readmeShot(owner, repo) {
 
 // ---------- helpers ----------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
 
 function compact(n) {
   if (n < 1000) return String(n);
@@ -290,6 +290,11 @@ if (!u) throw new Error(`no GitHub user "${login}"`);
 const repos = u.repositories.nodes;
 let pins = u.pinnedItems.nodes;
 if (!pins.length) pins = [...repos].sort((a, b) => b.stargazerCount - a.stargazerCount).slice(0, 3);
+// Keep featured projects visible without displacing or duplicating a GitHub pin.
+for (const name of cfg.featured ?? []) {
+  const project = repos.find((repo) => repo.name === name);
+  if (project && !pins.some((repo) => repo.name === name)) pins.push(project);
+}
 pins = await Promise.all(pins.map(async (r) => ({ ...r, shot: localCover(r.name) ?? await readmeShot(u.login, r.name) })));
 const cal = u.contributionsCollection.contributionCalendar;
 const avatar = await avatarDataUri(u.avatarUrl);
@@ -333,4 +338,4 @@ const out = svg.replace(`viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"`, `v
 
 mkdirSync(join(ROOT, 'assets'), { recursive: true });
 writeFileSync(join(ROOT, 'assets', 'magazine.svg'), out);
-console.log(`wrote assets/magazine.svg (${W}x${H - 60}) for ${u.login}: ${pins.length} pins, ${stars} stars, ${cal.totalContributions} contributions`);
+console.log(`wrote assets/magazine.svg (${W}x${H - 60}) for ${u.login}: ${pins.length} projects, ${stars} stars, ${cal.totalContributions} contributions`);
