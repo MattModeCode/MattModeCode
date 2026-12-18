@@ -4,6 +4,10 @@
   "heading": "{count} things I built.",
   "covers": {
     "let-that-sync-in-macos": "assets/covers/let-that-sync-in-macos.png",
-    "OnTheSamePage": "assets/covers/OnTheSamePage.png"
-  }
+    "OnTheSamePage": "assets/covers/OnTheSamePage.png",
+    "avenue-sync": "assets/covers/avenue-sync.png"
+  },
+  "featured": [
+    "avenue-sync"
+  ]
 }
