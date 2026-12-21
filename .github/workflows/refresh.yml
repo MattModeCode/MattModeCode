@@ -1,6 +1,4 @@
-# Regenerates assets/profile.svg from live GitHub data (name, bio, avatar,
-# pinned repos, stars, repos, followers, contributions, languages).
-# The built-in GITHUB_TOKEN sees public data only, which is what the page reports.
+# Refresh project covers, star counts and repository language labels.
 name: refresh
 
 on:
