@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Renders assets/magazine.svg, the profile README, from live GitHub data.
+// Renders assets/profile.svg, the profile README, from live GitHub data.
 //
 // Project order, descriptions and cover files live in magazine.json.
 // Token: GITHUB_TOKEN, else `gh auth token`. The Actions token sees public data
@@ -253,7 +253,7 @@ ${body}
 }
 
 mkdirSync(join(ROOT, 'assets'), { recursive: true });
-section('magazine', u.url, `${u.name}. ${u.bio}. ${stats.map(([n,l]) => n + ' ' + l).join(', ')}.`,
+section('profile', u.url, `${u.name}. ${u.bio}. ${stats.map(([n,l]) => n + ' ' + l).join(', ')}.`,
   0, top, `<g transform="translate(0,-60)">${profileCard(u, avatar, stats)}</g>`);
 pins.forEach((repo, i) => {
   section(repo.name, `${u.url}/${repo.name}`, `${repo.title || repo.name}. ${repo.description}`,
