@@ -17,7 +17,7 @@
       "title": "Q-Arm End Effector",
       "label": "Autodesk Inventor",
       "cover": "assets/covers/Q-Arm-End-Effector.svg",
-      "description": "Gripper46-v9 is a robotic gripper designed in Autodesk Inventor for McMaster’s ENG1P13 Project 1. It lets the Q-Arm grasp and release objects."
+      "description": "The Q-Arm needed a gripper under 100 g to handle parcels. Gripper46-v9 opens from 0 to 48 mm in CAD and weighs an estimated 69.99 g including fasteners."
     },
     {
       "name": "OnTheSamePage",
