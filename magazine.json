@@ -17,7 +17,7 @@
       "title": "Q-Arm End Effector",
       "label": "Autodesk Inventor",
       "cover": "assets/covers/Q-Arm-End-Effector.svg",
-      "description": "The Q-Arm needed to pick up parcels of different sizes. A rack-and-pinion gripper uses one motor to move both jaws equally, keeping the grip centred across a 0–48 mm range."
+      "description": "The Q-Arm needed to pick up parcels of different sizes. A rack-and-pinion gripper keeps the jaws centred as they open from 0 to 48 mm."
     },
     {
       "name": "OnTheSamePage",
