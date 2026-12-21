@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, unlinkSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -141,17 +141,25 @@ function section(file, target, alt, offset, h, body) {
 ${body}
 </svg>
 `;
-  const path = `assets/${file}.svg`;
-  writeFileSync(join(ROOT, path), svg);
-  // Invalidate cached profile images only when their contents change.
+  // A query string alone can still serve an older image on the profile.
   const version = createHash('sha256').update(svg).digest('hex').slice(0, 12);
-  links.push(`<a href="${target}"><img src="https://raw.githubusercontent.com/${u.login}/${u.login}/main/${path}?v=${version}" alt="${esc(alt)}" width="100%" align="left"></a>`);
+  const path = `assets/cards/${file}.${version}.svg`;
+  writeFileSync(join(ROOT, path), svg);
+  currentCards.add(path);
+  links.push(`<a href="${target}"><img src="https://raw.githubusercontent.com/${u.login}/${u.login}/main/${path}" alt="${esc(alt)}" width="100%" align="left"></a>`);
 }
 
-mkdirSync(join(ROOT, 'assets'), { recursive: true });
+const currentCards = new Set();
+const cards = join(ROOT, 'assets', 'cards');
+mkdirSync(cards, { recursive: true });
 pins.forEach((repo, i) => {
   section(repo.name, `${u.url}/${repo.name}`, `${repo.title || repo.name}. ${repo.description}`,
     i * row, row, (i ? rule : '') + projectRow(repo, i, 26, u.login.toLowerCase()));
 });
 writeFileSync(join(ROOT, 'README.md'), links.join('\n') + '\n<br clear="all">\n');
+for (const name of readdirSync(cards)) {
+  if (/\.[0-9a-f]{12}\.svg$/.test(name) && !currentCards.has(`assets/cards/${name}`)) {
+    unlinkSync(join(cards, name));
+  }
+}
 console.log(`Built ${pins.length} project links for ${u.login}`);
