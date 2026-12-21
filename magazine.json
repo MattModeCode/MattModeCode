@@ -1,9 +1,34 @@
 {
   "login": "MattModeCode",
   "kicker": "PROFILE · ISSUE 2024–2026",
-  "heading": "{count} things I built.",
-  "covers": {
-    "let-that-sync-in-macos": "assets/covers/let-that-sync-in-macos.png",
-    "OnTheSamePage": "assets/covers/OnTheSamePage.png"
-  }
+  "projects": [
+    {
+      "name": "eponymbench",
+      "title": "EponymBench",
+      "cover": "assets/covers/eponymbench.svg",
+      "description": "EponymBench tests whether models can remove patient names while keeping medical terms. Fine-tuned Qwen3-4B solved 97.8% of the test pairs."
+    },
+    {
+      "name": "FlyArmy",
+      "cover": "assets/covers/FlyArmy.svg",
+      "description": "FlyArmy compressed 15.1 million connections in a fruit fly brain to 148.5 million bits without losing any weights. That’s 32.61% below the uniform baseline."
+    },
+    {
+      "name": "Q-Arm-End-Effector",
+      "title": "Q-Arm End Effector",
+      "label": "Autodesk Inventor",
+      "cover": "assets/covers/Q-Arm-End-Effector.svg",
+      "description": "Gripper46-v9 is a robotic gripper designed in Autodesk Inventor for McMaster’s ENG1P13 Project 1. It lets the Q-Arm grasp and release objects."
+    },
+    {
+      "name": "OnTheSamePage",
+      "cover": "assets/covers/OnTheSamePage.png",
+      "description": "McMaster students track coursework across several sites. OnTheSamePage collects deadlines, notices and submission updates on one board and syncs deadlines to a calendar."
+    },
+    {
+      "name": "Emojio",
+      "cover": "assets/covers/Emojio.png",
+      "description": "Emojio lets Mac users insert emoji and Unicode symbols without leaving the text field. Type :pi: to insert π or choose a suggestion with Tab. It works offline."
+    }
+  ]
 }
