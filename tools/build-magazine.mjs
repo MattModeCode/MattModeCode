@@ -5,6 +5,7 @@
 // Token: GITHUB_TOKEN, else `gh auth token`. The Actions token sees public data
 // only, which is what the page reports ("public repos").
 
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -246,7 +247,9 @@ ${body}
 `;
   const path = `assets/${file}.svg`;
   writeFileSync(join(ROOT, path), svg);
-  links.push(`<a href="${target}"><img src="https://raw.githubusercontent.com/${u.login}/${u.login}/main/${path}" alt="${esc(alt)}" width="100%" align="left"></a>`);
+  // Invalidate cached profile images only when their contents change.
+  const version = createHash('sha256').update(svg).digest('hex').slice(0, 12);
+  links.push(`<a href="${target}"><img src="https://raw.githubusercontent.com/${u.login}/${u.login}/main/${path}?v=${version}" alt="${esc(alt)}" width="100%" align="left"></a>`);
 }
 
 mkdirSync(join(ROOT, 'assets'), { recursive: true });
