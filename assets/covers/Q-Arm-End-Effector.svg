@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 390" role="img" aria-labelledby="title">
+<title id="title">Gripper46-v9 · assembly render pending</title>
+<defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#25364a" stroke-width="1.5"/></pattern></defs>
+<rect width="768" height="390" fill="#101b29"/>
+<rect width="768" height="390" fill="url(#grid)"/>
+<path d="M40 80V40H80 M688 40H728V80 M728 310V350H688 M80 350H40V310" fill="none" stroke="#7faacb" stroke-width="3"/>
+<g text-anchor="middle" font-family="monospace" fill="#9fbedb" font-size="22">
+<text x="384" y="118" letter-spacing="3">ENG1P13 · PROJECT 1</text>
+<text x="384" y="215" font-family="Helvetica Neue,Arial,sans-serif" font-size="68" font-weight="700" fill="#f0f6fc">Gripper46-v9</text>
+<text x="384" y="282">Assembly render pending</text>
+</g></svg>

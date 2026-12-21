@@ -1,10 +1,7 @@
 #!/usr/bin/env node
 // Renders assets/magazine.svg, the profile README, from live GitHub data.
 //
-// Everything on the page is data-driven. Change your GitHub name, bio, avatar,
-// pinned repositories, repo descriptions or languages and the next run changes
-// the page. Only the wording that is not on GitHub lives in magazine.json.
-//
+// Project order, descriptions and cover files live in magazine.json.
 // Token: GITHUB_TOKEN, else `gh auth token`. The Actions token sees public data
 // only, which is what the page reports ("public repos").
 
@@ -29,11 +26,7 @@ const QUERY = `query($login:String!){user(login:$login){
   followers{totalCount}
   repositories(privacy:PUBLIC,ownerAffiliations:OWNER,isFork:false,first:100){
     totalCount
-    nodes{name stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
-  pinnedItems(first:6,types:REPOSITORY){nodes{...on Repository{
-    name description stargazerCount url
-    primaryLanguage{name color}
-    object(expression:"HEAD:"){...on Tree{entries{name type}}}}}}
+    nodes{name stargazerCount primaryLanguage{name color} languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
   contributionsCollection{contributionCalendar{totalContributions
     weeks{firstDay contributionDays{contributionLevel date}}}}}}`;
 
@@ -56,71 +49,27 @@ async function avatarDataUri(url) {
   return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
 }
 
-const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 
 function escapesRoot(root, target) {
   const rel = relative(root, target);
   return !rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
 }
 
-/** Local cover override from magazine.json, as a data URI (null to fall back to readmeShot). */
-function localCover(repo) {
-  const covers = cfg.covers;
-  if (!covers || typeof covers !== 'object' || Array.isArray(covers) || !Object.hasOwn(covers, repo)) return null;
-  const rel = covers[repo];
-  if (!rel || typeof rel !== 'string') {
-    console.warn(`missing cover path for ${repo}`);
-    return null;
-  }
+function localCover(rel) {
   const abs = resolve(ROOT, rel);
-  if (isAbsolute(rel) || escapesRoot(ROOT, abs)) {
-    console.warn(`cover path for ${repo} escapes repo root: ${rel}`);
-    return null;
-  }
   const mime = MIME[extname(abs).slice(1).toLowerCase()];
-  if (!mime) {
-    console.warn(`unsupported cover extension for ${repo}: ${rel}`);
-    return null;
+  if (!mime || isAbsolute(rel) || escapesRoot(realpathSync(ROOT), realpathSync(abs))) {
+    throw new Error(`Invalid cover file: ${rel}`);
   }
-  try {
-    const realAbs = realpathSync(abs);
-    if (escapesRoot(realpathSync(ROOT), realAbs)) {
-      console.warn(`cover path for ${repo} escapes repo root: ${rel}`);
-      return null;
-    }
-    return `data:${mime};base64,${readFileSync(realAbs).toString('base64')}`;
-  } catch (err) {
-    console.warn(`cannot read cover for ${repo}: ${err.message}`);
-    return null;
-  }
-}
-
-/** First still screenshot referenced by the repo README, as a data URI (null if none). */
-async function readmeShot(owner, repo) {
-  const headers = { Authorization: `bearer ${token()}`, 'User-Agent': 'profile-magazine' };
-  try {
-    const md = await (await fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers: { ...headers, Accept: 'application/vnd.github.raw' } })).text();
-    const refs = [...md.matchAll(/!\[[^\]]*\]\(([^)\s]+)|<img[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1] || m[2]);
-    const path = refs.find((r) => !/^(https?:)?\/\//.test(r) && /\.(png|jpe?g|webp)$/i.test(r) && !/icon|logo/i.test(r));
-    if (!path) return null;
-    const clean = path.replace(/^\.?\//, '');
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${clean}`, { headers: { ...headers, Accept: 'application/vnd.github.raw' } });
-    if (!res.ok) return null;
-    const ext = clean.split('.').pop().toLowerCase();
-    return `data:${MIME[ext]};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
-  } catch (err) {
-    console.warn(`no screenshot for ${repo}: ${err.message}`);
-    return null;
-  }
+  return `data:${mime};base64,${readFileSync(abs).toString('base64')}`;
 }
 
 // ---------- helpers ----------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-
 function compact(n) {
   if (n < 1000) return String(n);
-  return `${Math.round(n / 1000)}K`;
+  return `${(n / 1000).toFixed(1)}k`;
 }
 
 /** Greedy wrap by character budget; the last line gets an ellipsis if text is cut. */
@@ -172,7 +121,7 @@ const t = (x, y, str, o = {}) => {
 };
 
 // ---------- sections ----------
-const X0 = 68, CW = 843, PAD = 24; // content column in the reference layout
+const X0 = 68, CW = 843; // content column in the reference layout
 
 function profileCard(u, avatar, stats) {
   const [first, ...rest] = (u.name || u.login).split(/\s+/);
@@ -203,51 +152,28 @@ function profileCard(u, avatar, stats) {
   return s;
 }
 
-/** The thumbnail: repo name, the repo's root folder listing, and its URL. */
 function thumb(repo, x, y, uid, handle) {
-  const w = 383, h = 239;
-  const tint = repo.primaryLanguage?.color || '#8b949e';
-  const top = mix('#0d1117', tint, 0.26), bot = mix('#0d1117', tint, 0.15), line = mix('#0d1117', tint, 0.5);
-  const title = repo.name.replace(/[-_]+/g, ' ');
-  const entries = (repo.object?.entries || [])
-    .filter((e) => e.name !== '.git')
-    .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'tree' ? -1 : 1));
-  const ROWS = 6, COLS = 2, cap = ROWS * COLS;
-  const shown = entries.length > cap ? entries.slice(0, cap - 1) : entries;
-  const more = entries.length - shown.length;
-  if (repo.shot) {
-    let p = `<defs><clipPath id="c${uid}"><rect x="${x + 0.5}" y="${y + 0.5}" width="${w}" height="${h}" rx="8"/></clipPath>`;
-    p += `<linearGradient id="s${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient></defs>`;
-    p += `<g clip-path="url(#c${uid})"><image href="${repo.shot}" x="${x}" y="${y}" width="${w + 1}" height="${h + 1}" preserveAspectRatio="xMidYMin slice"/>`;
-    p += `<rect x="${x}" y="${y + h - 44}" width="${w + 1}" height="45" fill="#07090d" fill-opacity=".86"/></g>`;
-    p += `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w}" height="${h}" rx="8" fill="none" stroke="${line}"/>`;
-    return p + t(x + 25, y + 221, `github.com/${handle}/${repo.name}`, { size: 12, fill: P.body, mono: true });
-  }
-  let s = `<defs><linearGradient id="g${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient></defs>`;
-  s += `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w}" height="${h}" rx="8" fill="url(#g${uid})" stroke="${line}"/>`;
-  s += t(x + 25, y + 53, title, { size: 36, weight: 800, fill: P.text, ls: '-1.6' });
-  shown.forEach((e, i) => {
-    const col = Math.floor(i / ROWS), row = i % ROWS;
-    const ex = x + 25 + col * 175, ey = y + 100 + row * 17;
-    const isDir = e.type === 'tree';
-    s += isDir
-      ? `<path d="M${ex} ${ey - 8}h4l1.5 1.5h6.5v7.5h-12z" fill="${mix('#0d1117', tint, 0.85)}" opacity=".9"/>`
-      : `<path d="M${ex + 1.5} ${ey - 8}h6l3 3v8h-9z" fill="none" stroke="${P.muted}" stroke-width="1"/>`;
-    const name = e.name.length > 19 ? e.name.slice(0, 18) + '…' : e.name;
-    s += t(ex + 18, ey, isDir ? `${name}/` : name, { size: 11, fill: isDir ? P.text : P.muted, mono: true });
-  });
-  if (more > 0) s += t(x + 25 + (COLS - 1) * 175, y + 100 + (ROWS - 1) * 17, `+${more} more`, { size: 11, fill: P.muted, mono: true });
-  s += t(x + 25, y + 221, `github.com/${handle}/${repo.name}`, { size: 12, fill: P.muted, mono: true });
-  return s;
+  const line = mix('#0d1117', repo.primaryLanguage?.color || P.muted, 0.5);
+  const picker = repo.name === 'Emojio';
+  const art = picker
+    ? `<rect x="${x}" y="${y}" width="384" height="195" fill="#202941"/>
+       ${t(x + 178, y + 92, ':heart', { size: 24, mono: true, anchor: 'end', fill: P.text })}
+       <path d="M${x + 181} ${y + 70}v28" stroke="#70abff" stroke-width="2"/>
+       <image href="${repo.shot}" x="${x + 191}" y="${y + 23}" width="172" height="149"/>`
+    : `<image href="${repo.shot}" x="${x}" y="${y}" width="384" height="195" preserveAspectRatio="xMidYMin slice"/>`;
+  return `<clipPath id="c${uid}"><rect x="${x}" y="${y}" width="384" height="240" rx="8"/></clipPath>
+    <g clip-path="url(#c${uid})"><rect x="${x}" y="${y}" width="384" height="240" fill="#090d13"/>${art}</g>
+    <rect x="${x}" y="${y}" width="384" height="240" rx="8" fill="none" stroke="${line}"/>`
+    + t(x + 20, y + 222, `github.com/${handle}/${repo.name}`, { size: 12, mono: true });
 }
 
 function projectRow(repo, i, y, handle) {
-  const lang = repo.primaryLanguage?.name || 'Repository';
-  const desc = wrap(repo.description || '', 41, 3);
+  const lang = repo.label || repo.primaryLanguage?.name || 'Repository';
+  const desc = wrap(repo.description, 42, 5);
   let s = thumb(repo, X0, y, i, handle);
   s += t(490, y + 21, `CASE ${String(i + 1).padStart(2, '0')} · ${lang.toUpperCase()}`, { size: 11, fill: P.green, mono: true, ls: '1.4' });
-  s += t(488, y + 62, repo.name, { size: 30, weight: 800, fill: P.text, ls: '-1.4' });
-  desc.forEach((l, j) => { s += t(490, y + 106 + j * 24, l, { size: 16, fill: P.body }); });
+  s += t(488, y + 62, repo.title || repo.name, { size: 30, weight: 800, fill: P.text, ls: '-1.4' });
+  desc.forEach((l, j) => { s += t(490, y + 98 + j * 24, l, { size: 16, fill: P.body }); });
   s += t(490, y + 234, `★ ${repo.stargazerCount}`, { size: 12, fill: P.muted, mono: true });
   return s;
 }
@@ -288,9 +214,11 @@ const { user: u } = await gql(QUERY, { login });
 if (!u) throw new Error(`no GitHub user "${login}"`);
 
 const repos = u.repositories.nodes;
-let pins = u.pinnedItems.nodes;
-if (!pins.length) pins = [...repos].sort((a, b) => b.stargazerCount - a.stargazerCount).slice(0, 3);
-pins = await Promise.all(pins.map(async (r) => ({ ...r, shot: localCover(r.name) ?? await readmeShot(u.login, r.name) })));
+const pins = cfg.projects.map(project => {
+  const repo = repos.find(r => r.name === project.name);
+  if (!repo) throw new Error(`Missing public repository: ${project.name}`);
+  return { ...repo, ...project, shot: localCover(project.cover) };
+});
 const cal = u.contributionsCollection.contributionCalendar;
 const avatar = await avatarDataUri(u.avatarUrl);
 const stars = repos.reduce((n, r) => n + r.stargazerCount, 0);
@@ -300,37 +228,36 @@ const stats = [
   [String(u.followers.totalCount), 'followers'],
   [compact(cal.totalContributions), 'contributions, 12 mo'],
 ];
-const heading = cfg.heading.replace('{count}', NUMBER_WORDS[pins.length] ?? String(pins.length));
-
-let y = 715;
-let body = profileCard(u, avatar, stats);
-body += t(X0, 677, heading, { size: 38, weight: 800, fill: P.text, ls: '-2' });
-const ROW = 291.5;
-pins.forEach((repo, i) => {
-  body += projectRow(repo, i, y, u.login.toLowerCase());
-  const next = y + ROW;
-  if (i < pins.length - 1) body += `<line x1="${X0 + 2}" y1="${y + 268}" x2="${X0 + CW - 2}" y2="${y + 268}" stroke="${P.rule}"/>`;
-  y = next;
-});
-const rule = y - 35;
-body += `<line x1="${X0 + 2}" y1="${rule}" x2="${X0 + CW - 2}" y2="${rule}" stroke="${P.rule}"/>`;
-const graph = contributions(cal, rule + 52);
-body += graph.svg;
-const langY = rule + 52 + graph.height + 46;
-body += languages(languageMix(repos), langY);
-const H = Math.ceil(langY + 140);
-const W = X0 + CW + X0;
-const desc = `${u.name || u.login}'s GitHub profile: ${stats.map(([n, l]) => `${n} ${l}`).join(', ')}.`;
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="ti de">
-<title id="ti">${esc(u.name || u.login)}</title><desc id="de">${esc(desc)}</desc>
+// Separate linked images share one gradient in page coordinates.
+const width = 979, top = 560, row = 292;
+const graph = contributions(cal, 52);
+const langY = 52 + graph.height + 46;
+const footer = top + pins.length * row;
+const height = footer + Math.ceil(langY + 108);
+const rule = `<path d="M70 0H909" stroke="${P.rule}"/>`;
+const links = [];
+function section(file, target, alt, offset, h, body) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${h}" width="${width}" height="${h}" role="img">
+<title>${esc(alt)}</title>
 <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c1511"/><stop offset=".45" stop-color="#0b0f14"/><stop offset="1" stop-color="#0d1118"/></linearGradient></defs>
-<rect width="${W}" height="${H}" rx="12" fill="url(#bg)"/>
-<g transform="translate(0,-60)">${body}</g>
+<rect y="-${offset}" width="${width}" height="${height}" rx="12" fill="url(#bg)"/>
+${body}
 </svg>
 `;
-// The reference layout starts its content 127px down; trim 60px of that to the page edge.
-const out = svg.replace(`viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"`, `viewBox="0 0 ${W} ${H - 60}" width="${W}" height="${H - 60}"`).replace(`<rect width="${W}" height="${H}"`, `<rect width="${W}" height="${H - 60}"`);
+  const path = `assets/${file}.svg`;
+  writeFileSync(join(ROOT, path), svg);
+  links.push(`<a href="${target}"><img src="https://raw.githubusercontent.com/${u.login}/${u.login}/main/${path}" alt="${esc(alt)}" width="100%" align="left"></a>`);
+}
 
 mkdirSync(join(ROOT, 'assets'), { recursive: true });
-writeFileSync(join(ROOT, 'assets', 'magazine.svg'), out);
-console.log(`wrote assets/magazine.svg (${W}x${H - 60}) for ${u.login}: ${pins.length} pins, ${stars} stars, ${cal.totalContributions} contributions`);
+section('magazine', u.url, `${u.name}. ${u.bio}. ${stats.map(([n,l]) => n + ' ' + l).join(', ')}.`,
+  0, top, `<g transform="translate(0,-60)">${profileCard(u, avatar, stats)}</g>`);
+pins.forEach((repo, i) => {
+  section(repo.name, `${u.url}/${repo.name}`, `${repo.title || repo.name}. ${repo.description}`,
+    top + i * row, row, (i ? rule : '') + projectRow(repo, i, 26, u.login.toLowerCase()));
+});
+const langs = languageMix(repos);
+section('activity', u.url, `${cal.totalContributions} contributions in the last year. ${langs.map(l => l.name + ' ' + l.pct + '%').join(', ')}.`,
+  footer, height - footer, rule + graph.svg + languages(langs, langY));
+writeFileSync(join(ROOT, 'README.md'), links.join('\n') + '\n<br clear="all">\n');
+console.log(`Built ${pins.length} project links for ${u.login}, ${cal.totalContributions} contributions`);
